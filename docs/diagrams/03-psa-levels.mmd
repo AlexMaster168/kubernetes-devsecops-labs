@@ -1,0 +1,26 @@
+flowchart TB
+  subgraph LVL["Профили Pod Security Standards (каждый следующий строже)"]
+    direction LR
+    L1["privileged<br/>можно всё"] --> L2["baseline<br/>запрещены privileged, hostPath,<br/>hostNetwork, hostPID"] --> L3["restricted<br/>+ non-root, drop ALL,<br/>seccomp, без эскалации"]
+  end
+
+  subgraph NS1["namespace lab03 — enforce: restricted"]
+    direction LR
+    a1["privileged-pod<br/>ОТКЛОНЁН"] ~~~ a2["root-pod<br/>ОТКЛОНЁН"] ~~~ a3["restricted-pod<br/>СОЗДАН"]
+  end
+
+  subgraph NS2["namespace lab03-legacy — enforce: baseline, warn + audit: restricted"]
+    direction LR
+    b1["privileged-pod<br/>ОТКЛОНЁН"] ~~~ b2["root-pod<br/>СОЗДАН + Warning,<br/>запись в audit log"] ~~~ b3["restricted-pod<br/>СОЗДАН"]
+  end
+
+  LVL ~~~ NS1 ~~~ NS2
+
+  classDef deny fill:#fdeaea,stroke:#dc3c3d,color:#191919
+  classDef ok fill:#e6f7ea,stroke:#0aac23,color:#191919
+  classDef warn fill:#fef6e6,stroke:#f2a600,color:#191919
+  classDef lvl fill:#eef4fc,stroke:#257de0,color:#191919
+  class a1,a2,b1 deny
+  class a3,b3 ok
+  class b2 warn
+  class L1,L2,L3 lvl

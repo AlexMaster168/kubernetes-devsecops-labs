@@ -17,7 +17,7 @@ $digest = (docker inspect -f '{{index .RepoDigests 0}}' localhost:5001/lab05-app
 $ref = "${reg}:5000/lab05-app@$digest"     # подписываем ВСЕГДА по digest, не по тегу
 Info $ref
 
-function Invoke-Cosign { docker run --rm --network $net -e COSIGN_PASSWORD='' -v "${PWD}:/keys" -w /keys $script:CosignImage @args }
+function Invoke-Cosign { $u = Get-DockerUserArgs; docker run --rm @u --network $net -e COSIGN_PASSWORD='' -v "${PWD}:/keys" -w /keys $script:CosignImage @args }
 
 Write-Step 'Пара ключей (cosign.key - приватный, в git НЕ коммитить)'
 if (-not (Test-Path cosign.key)) { Invoke-Cosign generate-key-pair }

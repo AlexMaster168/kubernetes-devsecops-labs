@@ -1,0 +1,32 @@
+flowchart LR
+  REQ(["kubectl apply<br/>Pod / Deployment в ns lab04"])
+  subgraph MUT["1. MutatingPolicy"]
+    m1["add-default-seccomp<br/>seccomp не задан -> RuntimeDefault"]
+  end
+  subgraph VAL["2. ValidatingPolicy (CEL), все должны вернуть true"]
+    direction TB
+    v1["disallow-latest-tag<br/>есть тег или digest, не :latest"]
+    v2["require-requests-limits<br/>requests.cpu, requests.memory, limits.memory"]
+    v3["require-team-label<br/>metadata.labels.team не пустой"]
+    v4["restrict-image-registries<br/>docker.io/library/* или ghcr.io/kyverno/*"]
+  end
+  REQ --> MUT --> VAL
+  VAL -->|"все true"| OK["good-pod создан<br/>с seccompProfile: RuntimeDefault"]
+
+  v1 -.-x|"deny"| t1["bad-latest<br/>bad-no-tag"]
+  v2 -.-x|"deny"| t2["bad-no-limits"]
+  v3 -.-x|"deny"| t3["bad-no-team"]
+  v4 -.-x|"deny"| t4["bad-registry (quay.io)<br/>bad-short-name (busybox:1.37)"]
+
+  AUTO["autogen: те же правила для<br/>Deployment, StatefulSet, DaemonSet,<br/>Job, CronJob (spec.template.spec)"] -.- VAL
+
+  classDef mut fill:#eef4fc,stroke:#257de0,color:#191919
+  classDef val fill:#fef6e6,stroke:#f2a600,color:#191919
+  classDef ok fill:#e6f7ea,stroke:#0aac23,color:#191919
+  classDef bad fill:#fdeaea,stroke:#dc3c3d,color:#191919
+  classDef note fill:#f4f4f4,stroke:#9c9c9c,color:#444444
+  class m1 mut
+  class v1,v2,v3,v4 val
+  class OK ok
+  class t1,t2,t3,t4 bad
+  class AUTO note

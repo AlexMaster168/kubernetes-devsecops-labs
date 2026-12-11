@@ -36,6 +36,13 @@ function Invoke-Trivy {
         $script:TrivyImage @TrivyArgs
 }
 
+# Linux: контейнер пишет в bind-mount от своего uid (cosign - nonroot 65532) и получает permission denied.
+# Запускаем от uid текущего пользователя. Docker Desktop (Windows) права на mount не проверяет.
+function Get-DockerUserArgs {
+    if ($IsLinux) { return @('--user', "$(id -u):$(id -g)", '-e', 'HOME=/tmp') }
+    return @()
+}
+
 # Ожидание без зависаний: проверяем условие раз в 3 секунды.
 function Wait-Until([scriptblock]$Condition, [int]$TimeoutSec = 120, [string]$What = 'condition') {
     $deadline = (Get-Date).AddSeconds($TimeoutSec)

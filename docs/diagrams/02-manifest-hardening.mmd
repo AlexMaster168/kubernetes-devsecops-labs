@@ -1,0 +1,16 @@
+flowchart LR
+  H1["START: атакующий в поде"]:::head ~~~ H2["что он делает дальше"]:::head ~~~ H3["SOLUTION: чем закрыто"]:::head
+
+  b1["privileged: true"]:::bad --> a1["все устройства и capabilities,<br/>монтирует диск ноды"]:::att --> g1["privileged: false<br/>capabilities.drop: ALL<br/>allowPrivilegeEscalation: false"]:::good
+  b2["hostPID: true"]:::bad --> a2["видит процессы ноды,<br/>nsenter -t 1 = шелл на ноде"]:::att --> g2["hostPID убран"]:::good
+  b3["hostPath: / в /host"]:::bad --> a3["chroot /host = root на ноде,<br/>читает kubelet-креды"]:::att --> g3["hostPath убран,<br/>readOnlyRootFilesystem + emptyDir /tmp"]:::good
+  b4["hostNetwork: true"]:::bad --> a4["слушает трафик ноды,<br/>ходит в kubelet :10250"]:::att --> g4["hostNetwork убран"]:::good
+  b5["запуск от root"]:::bad --> a5["побег через уязвимость рантайма<br/>сразу даёт root"]:::att --> g5["runAsNonRoot, runAsUser: 101<br/>seccompProfile: RuntimeDefault"]:::good
+  b6["DB_PASSWORD в env"]:::bad --> a6["пароль виден всем с правом<br/>get deployments"]:::att --> g6["Secret + secretKeyRef"]:::good
+  b7["токен SA смонтирован"]:::bad --> a7["ходит в API кластера<br/>от имени пода"]:::att --> g7["automountServiceAccountToken: false"]:::good
+  b8["нет limits"]:::bad --> a8["майнер съедает ноду"]:::att --> g8["requests / limits"]:::good
+
+  classDef head fill:#ffffff,stroke:#ffffff,color:#191919,font-weight:bold
+  classDef bad fill:#fdeaea,stroke:#dc3c3d,color:#191919
+  classDef att fill:#f4f4f4,stroke:#9c9c9c,color:#444444
+  classDef good fill:#e6f7ea,stroke:#0aac23,color:#191919

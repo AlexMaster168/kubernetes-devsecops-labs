@@ -2,7 +2,7 @@
 . "$PSScriptRoot/../_lib.ps1"
 Set-Location $PSScriptRoot
 $net = 'lab05'; $reg = 'lab05-registry'
-function Invoke-Cosign { docker run --rm --network $net -e COSIGN_PASSWORD='' -v "${PWD}:/keys" -w /keys $script:CosignImage @args 2>&1 }
+function Invoke-Cosign { $u = Get-DockerUserArgs; docker run --rm @u --network $net -e COSIGN_PASSWORD='' -v "${PWD}:/keys" -w /keys $script:CosignImage @args 2>&1 }
 
 # ---------------- Часть A: cosign (только Docker) ----------------
 Write-Step 'Registry и образ'

@@ -7,6 +7,24 @@
 
 ![Было и стало](../../docs/img/diagram-06-rbac.png)
 
+Как читать схему: сверху `start` — сервис-аккаунт CI привязан к `cluster-admin` через ClusterRoleBinding,
+то есть может всё во всём кластере. Снизу эталон: RoleBinding в одном namespace и Role со списком конкретных
+прав. Зелёное CI нужно для деплоя, серое отрезано, хотя «ну может пригодится».
+
+## Как это работает
+- **RBAC отвечает на вопрос «может ли субъект X сделать verb над resource в namespace N».**
+  Субъект — User, Group или ServiceAccount. Права описывают `Role` (в namespace) и `ClusterRole` (на весь
+  кластер), а привязывают `RoleBinding` / `ClusterRoleBinding`.
+- **Права только разрешающие.** Запретов нет: чего не разрешил — того нельзя. Поэтому least privilege —
+  это просто перечисление нужного, без `'*'`.
+- **Неочевидные эскалации.** `create pods` = прочитать любой Secret namespace (смонтировал его в свой под).
+  `pods/exec` = шелл в чужом поде со всеми его токенами. `create rolebindings` + verb `bind` = выдать себе
+  любую роль. `get secrets` в kube-system = почти cluster-admin.
+- **ClusterRole + RoleBinding** — нормальный приём: шаблон прав один на кластер, а действует только
+  в namespace биндинга.
+- **Проверка без угадывания**: `kubectl auth can-i <verb> <resource> --as=system:serviceaccount:<ns>:<sa>` —
+  именно её `verify.ps1` гоняет по матрице из 15 случаев.
+
 ## Задание
 Перепиши `start/rbac.yaml`: сервис-аккаунт `ci-deployer` в `lab06` должен уметь **только деплоить в свой namespace**:
 - ✅ create/update/patch Deployments, Services, ConfigMaps в `lab06`

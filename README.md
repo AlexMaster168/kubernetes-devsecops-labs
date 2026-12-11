@@ -72,6 +72,17 @@ pwsh ./verify.ps1 -Dir solution
 Порядок важен: сначала **мутация** (Kyverno подставит `seccompProfile`), потом **проверки**.
 Поэтому mutate-политика может «починить» под до того, как PSA его отклонит.
 
+## Схемы всех лаб
+Клик по схеме открывает лабу, там она в полный размер и с разбором «как читать».
+
+| | |
+|---|---|
+| **01** Dockerfile до/после<br/><a href="labs/01-image-scan"><img src="docs/img/diagram-01-image-hardening.png" width="420"></a> | **02** Пути атаки из пода и чем закрыты<br/><a href="labs/02-manifest-hardening"><img src="docs/img/diagram-02-manifest-hardening.png" width="420"></a> |
+| **03** PSA: профили и результат по namespace<br/><a href="labs/03-pod-security-admission"><img src="docs/img/diagram-03-psa-levels.png" width="420"></a> | **04** Kyverno: мутация → валидация<br/><a href="labs/04-kyverno-policies"><img src="docs/img/diagram-04-kyverno-policies.png" width="420"></a> |
+| **05** Подпись против подмены образа<br/><a href="labs/05-image-signing"><img src="docs/img/diagram-05-signing.png" width="420"></a> | **06** RBAC: было и стало<br/><a href="labs/06-rbac"><img src="docs/img/diagram-06-rbac.png" width="420"></a> |
+| **07** Матрица сетевого трафика<br/><a href="labs/07-network-policies"><img src="docs/img/diagram-07-network.png" width="420"></a> | **08** Как Falco видит атаку<br/><a href="labs/08-falco-runtime"><img src="docs/img/diagram-08-falco.png" width="420"></a> |
+| **09** Пайплайн с гейтами<br/><a href="labs/09-ci-pipeline"><img src="docs/img/diagram-09-pipeline.png" width="420"></a> | |
+
 ## Подготовка
 
 ### Windows
