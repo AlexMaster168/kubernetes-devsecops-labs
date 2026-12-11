@@ -1,0 +1,7 @@
+# TODO: напиши 2 правила Falco (см. README). Синтаксис: https://falco.org/docs/concepts/rules/
+#
+# - rule: Lab08 network tool in container
+#   ...
+# - rule: Lab08 service account token read
+#   ...
+[]

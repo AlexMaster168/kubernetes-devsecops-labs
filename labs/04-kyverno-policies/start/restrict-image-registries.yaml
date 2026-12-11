@@ -1,0 +1,19 @@
+# TODO: допиши ValidatingPolicy restrict-image-registries (пример - disallow-latest-tag.yaml, задание - README)
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-image-registries
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: lab04
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - expression: "true"   # TODO: CEL-выражение
+      message: "TODO"

@@ -1,0 +1,22 @@
+# Новые сервисы: строго restricted, нарушителей не пускаем
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab03
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
+# Легаси: блокируем только явную дичь (baseline), а про restricted пока только предупреждаем.
+# Это стандартная стратегия миграции: warn/audit -> починили -> enforce.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab03-legacy
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

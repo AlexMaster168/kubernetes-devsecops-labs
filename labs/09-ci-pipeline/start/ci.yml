@@ -1,0 +1,34 @@
+# Пайплайн "как у всех". Найди и почини все дыры (см. README).
+name: ci
+
+on:
+  pull_request_target:
+  push:
+
+permissions: write-all
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Info
+        run: echo "Building PR: ${{ github.event.pull_request.title }}"
+
+      - name: Build
+        run: docker build -t ghcr.io/${{ github.repository }}/app:latest labs/09-ci-pipeline/app
+
+      - name: Scan
+        uses: aquasecurity/trivy-action@master
+        continue-on-error: true
+        with:
+          image-ref: ghcr.io/${{ github.repository }}/app:latest
+          exit-code: '0'
+
+      - name: Push
+        run: |
+          echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker push ghcr.io/${{ github.repository }}/app:latest

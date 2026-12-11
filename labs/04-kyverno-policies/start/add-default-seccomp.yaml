@@ -1,0 +1,20 @@
+# TODO: MutatingPolicy - если seccompProfile не задан, поставить RuntimeDefault.
+# Подсказки: matchConditions (когда мутировать) + mutations с patchType: ApplyConfiguration
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: add-default-seccomp
+spec:
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: lab04
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: "Object{}"   # TODO

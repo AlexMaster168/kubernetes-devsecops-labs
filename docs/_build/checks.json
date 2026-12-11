@@ -1,0 +1,92 @@
+{
+ "01-image-scan": {
+  "start": [
+   2,
+   6
+  ],
+  "solution": [
+   8,
+   0
+  ]
+ },
+ "02-manifest-hardening": {
+  "start": [
+   1,
+   2
+  ],
+  "solution": [
+   3,
+   0
+  ]
+ },
+ "03-pod-security-admission": {
+  "start": [
+   2,
+   4
+  ],
+  "solution": [
+   6,
+   0
+  ]
+ },
+ "04-kyverno-policies": {
+  "start": [
+   11,
+   5
+  ],
+  "solution": [
+   16,
+   0
+  ]
+ },
+ "05-image-signing": {
+  "start": [
+   7,
+   2
+  ],
+  "solution": [
+   9,
+   0
+  ]
+ },
+ "06-rbac": {
+  "start": [
+   6,
+   11
+  ],
+  "solution": [
+   17,
+   0
+  ]
+ },
+ "07-network-policies": {
+  "start": [
+   5,
+   6
+  ],
+  "solution": [
+   11,
+   0
+  ]
+ },
+ "08-falco-runtime": {
+  "start": [
+   2,
+   2
+  ],
+  "solution": [
+   4,
+   0
+  ]
+ },
+ "09-ci-pipeline": {
+  "start": [
+   0,
+   15
+  ],
+  "solution": [
+   17,
+   0
+  ]
+ }
+}

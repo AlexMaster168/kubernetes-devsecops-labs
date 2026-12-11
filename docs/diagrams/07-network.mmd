@@ -1,0 +1,24 @@
+flowchart LR
+  subgraph ATT["namespace lab07-attacker"]
+    att(["attacker"])
+  end
+  subgraph APP["namespace lab07 (default deny)"]
+    fe["frontend :8080"]
+    be["backend :8080"]
+    db[("db :8080")]
+  end
+  dns["kube-dns :53"]
+  net(("интернет"))
+  att ==>|"разрешено: frontend публичный"| fe
+  fe ==>|"разрешено"| be
+  be ==>|"разрешено"| db
+  att -.-x|"блок"| be
+  att -.-x|"блок"| db
+  fe -.-x|"блок"| db
+  db -.-x|"блок"| be
+  be -.-x|"блок egress"| net
+  APP -->|"DNS разрешён всем"| dns
+  classDef ok fill:#e6f7ea,stroke:#0aac23,color:#191919
+  classDef bad fill:#fdeaea,stroke:#dc3c3d,color:#191919
+  class fe,be,db ok
+  class att bad

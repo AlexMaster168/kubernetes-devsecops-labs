@@ -1,0 +1,21 @@
+flowchart TB
+  subgraph DEV["1. Код и сборка: shift-left"]
+    direction LR
+    code["Dockerfile + k8s YAML"] --> ci["CI-пайплайн<br/><b>Lab 09</b>"] --> scan["Trivy: CVE, секреты, IaC<br/><b>Lab 01, 02</b>"] --> sign["cosign sign + SBOM<br/><b>Lab 05</b>"]
+  end
+  reg[("Registry: образ + подпись")]
+  subgraph ADM["2. Admission: пускать ли в кластер"]
+    direction LR
+    psa["Pod Security Admission<br/><b>Lab 03</b>"] --> kyv["Kyverno: validate / mutate<br/><b>Lab 04</b>"] --> ivp["Kyverno: проверка подписи<br/><b>Lab 05</b>"]
+  end
+  subgraph RUN["3. Рантайм: ограничить и заметить"]
+    direction LR
+    rbac["RBAC: least privilege<br/><b>Lab 06</b>"] --- np["NetworkPolicy: default deny<br/><b>Lab 07</b>"] --- falco["Falco: детект атак (eBPF)<br/><b>Lab 08</b>"]
+  end
+  DEV -->|push| reg -->|"kubectl apply / ArgoCD"| ADM -->|"под запущен"| RUN
+  classDef shift fill:#e8f1fc,stroke:#257de0,color:#191919
+  classDef gate fill:#fef1e9,stroke:#f47230,color:#191919
+  classDef rt fill:#e6f7f3,stroke:#00b894,color:#191919
+  class code,ci,scan,sign shift
+  class psa,kyv,ivp gate
+  class rbac,np,falco rt

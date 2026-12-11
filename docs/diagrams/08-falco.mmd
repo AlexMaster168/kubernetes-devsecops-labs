@@ -1,0 +1,16 @@
+flowchart LR
+  subgraph POD["под victim (lab08)"]
+    p1["cat /etc/shadow"]
+    p2["wget http://..."]
+    p3["cat .../serviceaccount/token"]
+  end
+  POD -->|"syscalls: openat, execve"| K["ядро Linux"]
+  K -->|"modern eBPF probe"| F["Falco"]
+  F --> R1["Read sensitive file untrusted<br/>(встроенное) - Warning"]
+  F --> R2["Lab08 network tool in container<br/>(твоё) - Warning"]
+  F --> R3["Lab08 service account token read<br/>(твоё) - Critical"]
+  R1 & R2 & R3 --> OUT["JSON-алерты в stdout<br/>-> SIEM / falcosidekick"]
+  classDef warn fill:#fef6e6,stroke:#f2a600,color:#191919
+  classDef crit fill:#fdeaea,stroke:#dc3c3d,color:#191919
+  class R1,R2 warn
+  class R3 crit

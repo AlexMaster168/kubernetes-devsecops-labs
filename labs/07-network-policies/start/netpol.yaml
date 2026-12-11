@@ -1,0 +1,2 @@
+# TODO: опиши NetworkPolicy для namespace lab07 (см. матрицу в README).
+# Начни с default deny, потом открывай только нужное.

@@ -1,0 +1,20 @@
+flowchart LR
+  subgraph S["start/Dockerfile"]
+    direction TB
+    s1["FROM python:3.8 (полный Debian)"] --> s2["ENV AWS_SECRET_ACCESS_KEY=...<br/>секрет навсегда в слое"]
+    s2 --> s3["apt install curl vim netcat"]
+    s3 --> s4["pip install flask==0.12"]
+    s4 --> s5["CMD от root"]
+  end
+  subgraph G["solution/Dockerfile"]
+    direction TB
+    b1["build stage: python:3.13-slim<br/>venv + зависимости"] --> b2["pip uninstall pip"]
+    r1["runtime stage: python:3.13-slim<br/>apt upgrade, без pip/curl/vim"] --> r2["COPY --from=build /venv"]
+    b2 -.-> r2
+    r2 --> r3["USER 10001 + HEALTHCHECK"]
+  end
+  S ==>|"Trivy gate"| G
+  classDef bad fill:#fdeaea,stroke:#dc3c3d,color:#191919
+  classDef good fill:#e6f7ea,stroke:#0aac23,color:#191919
+  class s1,s2,s3,s4,s5 bad
+  class b1,b2,r1,r2,r3 good

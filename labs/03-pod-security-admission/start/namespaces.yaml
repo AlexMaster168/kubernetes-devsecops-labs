@@ -1,0 +1,10 @@
+# TODO: повесь pod-security лейблы
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab03
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab03-legacy

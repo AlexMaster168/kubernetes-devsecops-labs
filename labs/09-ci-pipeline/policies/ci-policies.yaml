@@ -1,0 +1,68 @@
+# Политики для CI: проверяются Kyverno CLI офлайн, до деплоя. Без привязки к namespace.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: ci-no-latest
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs]
+  validations:
+    - expression: "object.spec.containers.all(c, !c.image.endsWith(':latest') && (c.image.contains('@sha256:') || c.image.matches(':[^/]+$')))"
+      message: "Нужен явный тег или digest, :latest запрещён."
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: ci-require-limits-and-team
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs]
+  validations:
+    - expression: >-
+        object.spec.containers.all(c,
+          'cpu' in c.?resources.?requests.orValue({}) &&
+          'memory' in c.?resources.?requests.orValue({}) &&
+          'memory' in c.?resources.?limits.orValue({}))
+      message: "Нужны requests.cpu/memory и limits.memory."
+    - expression: "object.metadata.?labels.orValue({}).?team.orValue('') != ''"
+      message: "Нужен лейбл team."
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: ci-restricted-security-context
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs]
+  validations:
+    - expression: "object.spec.?securityContext.?runAsNonRoot.orValue(false) == true"
+      message: "Нужен securityContext.runAsNonRoot: true на уровне пода."
+    - expression: >-
+        object.spec.containers.all(c,
+          c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false &&
+          'ALL' in c.?securityContext.?capabilities.?drop.orValue([]))
+      message: "Каждому контейнеру: allowPrivilegeEscalation: false и capabilities.drop: [ALL]."

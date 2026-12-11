@@ -1,0 +1,18 @@
+sequenceDiagram
+  autonumber
+  participant CI as CI / ты
+  participant R as Registry
+  participant C as cosign
+  participant K as Kyverno (кластер)
+  CI->>R: docker push app:1.0
+  R-->>CI: digest sha256:abc
+  CI->>C: cosign sign --key cosign.key app@sha256:abc
+  C->>R: подпись рядом с образом
+  Note over CI,C: атака: тег app:1.0 перевешен на sha256:evil
+  CI->>K: kubectl apply (под с app:1.0)
+  K->>R: тег -> digest, есть ли подпись?
+  alt подпись сходится с cosign.pub
+    K-->>CI: created, image: app@sha256:abc (mutateDigest)
+  else sha256:evil без подписи
+    K-->>CI: denied: образ не подписан доверенным ключом
+  end

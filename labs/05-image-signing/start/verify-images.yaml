@@ -1,0 +1,28 @@
+# TODO: ImageValidatingPolicy для namespace lab05:
+#  - образы ghcr.io/kyverno/test-verify-image* должны быть подписаны ключом из README (attestors.cosign.key)
+#  - неподписанный образ -> Deny (validations + verifyImageSignatures)
+#  - тег в поде заменить на digest (validationConfigurations.mutateDigest)
+# Доки: https://kyverno.io/docs/policy-types/image-validating-policy/
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-image-signature
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: lab05
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  attestors:
+    - name: cosign
+      cosign:
+        key:
+          data: "TODO"
+  validations:
+    - expression: "true"   # TODO
+      message: "TODO"

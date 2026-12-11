@@ -1,0 +1,115 @@
+# Тестовое приложение: frontend -> backend -> db. Деплоится verify-скриптом, не трогай.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab07
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab07-attacker
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: lab07
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: frontend}
+  template:
+    metadata:
+      labels: {app: frontend}
+    spec:
+      containers:
+        - name: frontend
+          image: busybox:1.37
+          command: ["sh", "-c", "mkdir -p /www && echo frontend > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports: [{containerPort: 8080}]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 32Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: lab07
+spec:
+  selector: {app: frontend}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: lab07
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: backend}
+  template:
+    metadata:
+      labels: {app: backend}
+    spec:
+      containers:
+        - name: backend
+          image: busybox:1.37
+          command: ["sh", "-c", "mkdir -p /www && echo backend > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports: [{containerPort: 8080}]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 32Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: lab07
+spec:
+  selector: {app: backend}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+  namespace: lab07
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: db}
+  template:
+    metadata:
+      labels: {app: db}
+    spec:
+      containers:
+        - name: db
+          image: busybox:1.37
+          command: ["sh", "-c", "mkdir -p /www && echo db > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports: [{containerPort: 8080}]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 32Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: lab07
+spec:
+  selector: {app: db}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+# "злоумышленник" из соседнего namespace (скомпрометированный под другой команды)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: attacker
+  namespace: lab07-attacker
+spec:
+  containers:
+    - name: c
+      image: busybox:1.37
+      command: ["sleep", "infinity"]

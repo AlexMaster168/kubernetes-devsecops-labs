@@ -1,0 +1,8 @@
+# приватные ключи cosign - никогда в git
+cosign.key
+*.key
+# артефакты пайплайна
+sbom*.json
+
+# сырые логи прогонов (пересобираются docs/_build/collect-runs.ps1)
+docs/runs/

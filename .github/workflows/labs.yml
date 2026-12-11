@@ -1,0 +1,138 @@
+name: labs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Минимальные права по умолчанию: CI только читает репозиторий.
+permissions:
+  contents: read
+
+concurrency:
+  group: labs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    name: hygiene (actionlint, secrets, ps1)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: actionlint (этот workflow + эталон лабы 09)
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 \
+            -color .github/workflows/labs.yml labs/09-ci-pipeline/solution/ci.yml
+
+      # В labs/01-image-scan/start секреты подложены нарочно (это задание лабы) - их пропускаем.
+      - name: Trivy secret scan репозитория
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo aquasec/trivy:0.58.1 \
+            fs --scanners secret --exit-code 1 --skip-dirs labs/01-image-scan/start .
+
+      - name: PowerShell 7 - парсинг и BOM всех скриптов
+        shell: pwsh
+        run: ./.github/scripts/check-scripts.ps1
+
+  windows:
+    name: windows (${{ matrix.shell }})
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]   # Windows PowerShell 5.1 и PowerShell 7
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Парсинг и BOM всех скриптов
+        run: .\.github\scripts\check-scripts.ps1
+
+      # Linux-контейнеров на Windows-раннере нет, поэтому здесь только то, что не требует Docker:
+      # аудит ci.yml из лабы 09. Кластерные лабы гоняются в джобе labs на Linux.
+      - name: Лаба 09 - аудит workflow (solution зелёный, start красный)
+        run: .\.github\scripts\run-lab.ps1 -Lab 09-ci-pipeline -SolutionArgs '-SkipPipeline' -StartArgs '-SkipPipeline'
+
+  labs:
+    name: lab ${{ matrix.lab }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lab: 01-image-scan
+          - lab: 02-manifest-hardening
+            cluster: true
+          - lab: 03-pod-security-admission
+            cluster: true
+          - lab: 04-kyverno-policies
+            cluster: true
+            kyverno: true
+          - lab: 05-image-signing
+            cluster: true
+            kyverno: true
+            sign: true
+          - lab: 06-rbac
+            cluster: true
+          - lab: 07-network-policies
+            cluster: true
+          - lab: 08-falco-runtime
+            cluster: true
+          - lab: 09-ci-pipeline
+            start_args: -SkipPipeline
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: kind-кластер
+        if: matrix.cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: labs
+
+      - name: Helm
+        if: matrix.cluster
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+
+      - name: Проверка окружения
+        if: matrix.cluster
+        run: ./setup/check-env.ps1
+
+      - name: Kyverno
+        if: matrix.kyverno
+        run: ./labs/04-kyverno-policies/install-kyverno.ps1
+
+      - name: Лаба 05 - registry, подпись образа
+        if: matrix.sign
+        run: ./labs/05-image-signing/solution/sign.ps1
+
+      - name: Прогон лабы (solution -> зелёный, start -> красный)
+        env:
+          LAB: ${{ matrix.lab }}
+          START_ARGS: ${{ matrix.start_args }}
+        run: |
+          $extra = @(); if ($env:START_ARGS) { $extra = @($env:START_ARGS) }
+          ./.github/scripts/run-lab.ps1 -Lab $env:LAB -StartArgs $extra
+
+      - name: Диагностика при падении
+        if: failure() && matrix.cluster
+        run: |
+          kubectl get pods -A -o wide
+          kubectl get events -A --sort-by=.lastTimestamp | Select-Object -Last 40

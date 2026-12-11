@@ -1,0 +1,124 @@
+# DevSecOps-пайплайн: secrets -> IaC -> policy -> build -> CVE gate -> SBOM -> push -> sign (keyless) -> attest
+# Положи в .github/workflows/ci.yml репозитория, где лежит labs/09-ci-pipeline.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:          # НЕ pull_request_target: код из форка не получает секретов и write-токена
+
+# по умолчанию - минимум; джобам, которым надо больше, выдаём точечно
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_DIR: labs/09-ci-pipeline/app
+  IMAGE: ghcr.io/${{ github.repository }}/app
+
+jobs:
+  # ---------- 1. до сборки: дешёвые и быстрые проверки ----------
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # токен не остаётся в .git/config
+
+      - name: Secret scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: ${{ env.APP_DIR }}
+          scanners: secret
+          exit-code: '1'
+
+      - name: IaC scan (Dockerfile + k8s manifests)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: ${{ env.APP_DIR }}
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+
+      - name: Kyverno policy check (offline)
+        run: >
+          docker run --rm -v "$PWD/labs/09-ci-pipeline:/work" -w /work
+          ghcr.io/kyverno/kyverno-cli:v1.20.0
+          apply policies/ --resource app/k8s/deployment.yaml
+
+  # ---------- 2. сборка, CVE-гейт, SBOM, подпись ----------
+  build:
+    needs: static-checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write    # push в ghcr.io
+      id-token: write    # OIDC-токен для keyless cosign (Fulcio + Rekor)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build (local, not pushed yet)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ env.APP_DIR }}
+          load: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+
+      - name: CVE gate (HIGH/CRITICAL with fix available)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: SBOM (CycloneDX)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          format: cyclonedx
+          output: sbom.cdx.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom.cdx.json
+
+      # --- дальше только для main: PR из форков ничего не пушат и не подписывают ---
+      - name: Login to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}   # короткоживущий токен, а не личный PAT
+
+      - name: Push
+        if: github.event_name == 'push'
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ env.APP_DIR }}
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          provenance: mode=max   # SLSA provenance
+          sbom: true
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: github.event_name == 'push'
+
+      - name: Sign + attest SBOM (keyless, by digest)
+        if: github.event_name == 'push'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          cosign sign --yes "${IMAGE}@${DIGEST}"
+          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "${IMAGE}@${DIGEST}"

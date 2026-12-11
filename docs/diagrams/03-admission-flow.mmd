@@ -1,0 +1,21 @@
+sequenceDiagram
+  autonumber
+  actor U as kubectl apply
+  participant API as kube-apiserver
+  participant M as Kyverno<br/>MutatingPolicy
+  participant PSA as Pod Security<br/>Admission
+  participant V as Kyverno<br/>Validating / ImageValidating
+  participant E as etcd
+  U->>API: Pod / Deployment
+  API->>M: mutating webhook
+  M-->>API: + seccompProfile: RuntimeDefault (Lab 04)
+  API->>PSA: проверка по лейблам namespace (Lab 03)
+  alt нарушает restricted / baseline
+    PSA-->>U: forbidden
+  end
+  API->>V: validating webhook
+  alt :latest, нет limits, чужой registry, нет подписи
+    V-->>U: denied + сообщение политики (Lab 04, 05)
+  end
+  API->>E: сохранить объект
+  API-->>U: created

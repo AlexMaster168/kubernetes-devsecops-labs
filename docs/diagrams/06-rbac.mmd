@@ -1,0 +1,23 @@
+flowchart TB
+  subgraph BAD["start: как было"]
+    direction LR
+    sa1(["SA ci-deployer"]) --> crb["ClusterRoleBinding"] --> ca["ClusterRole<br/>cluster-admin"] --> all["ВЕСЬ кластер:<br/>secrets, nodes, exec, RBAC..."]
+  end
+  subgraph GOOD["solution: как надо"]
+    direction LR
+    sa2(["SA ci-deployer"]) --> rb["RoleBinding<br/>ns lab06"] --> role["Role ci-deployer"]
+    role --> ok1["deployments: create/update/patch"]
+    role --> ok2["services, configmaps"]
+    role --> ok3["pods, pods/log: read"]
+    role -.-x no1["secrets"]
+    role -.-x no2["pods/exec"]
+    role -.-x no3["rolebindings"]
+    role -.-x no4["другие namespace"]
+  end
+  BAD ~~~ GOOD
+  classDef bad fill:#fdeaea,stroke:#dc3c3d,color:#191919
+  classDef good fill:#e6f7ea,stroke:#0aac23,color:#191919
+  classDef deny fill:#f4f4f4,stroke:#9c9c9c,color:#666666
+  class crb,ca,all bad
+  class rb,role,ok1,ok2,ok3 good
+  class no1,no2,no3,no4 deny

@@ -1,0 +1,16 @@
+flowchart LR
+  pr(["push / PR"]) --> s1
+  subgraph J1["job: static-checks (permissions: contents read)"]
+    s1["secret scan<br/>Trivy"] --> s2["IaC scan<br/>trivy config"] --> s3["policy check<br/>Kyverno CLI"]
+  end
+  s3 --> b1
+  subgraph J2["job: build (+ packages write, id-token write)"]
+    b1["build"] --> b2{"CVE gate<br/>HIGH/CRITICAL<br/>с фиксом?"}
+    b2 -->|нет| b3["SBOM<br/>CycloneDX"]
+    b3 --> b4["push<br/>только main"] --> b5["cosign sign + attest<br/>keyless OIDC, по digest"]
+  end
+  b2 -->|есть| X(["билд упал"])
+  s1 -.->|секрет найден| X
+  s3 -.->|нарушение политики| X
+  classDef stop fill:#fdeaea,stroke:#dc3c3d,color:#191919
+  class X stop
